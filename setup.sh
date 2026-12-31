@@ -3,6 +3,7 @@
 set -euo pipefail
 
 : "${STRIX_LLM_API_KEY:?set STRIX_LLM_API_KEY to your OpenRouter key}"
+[[ "$STRIX_LLM_API_KEY" =~ ^sk-or-v1-[A-Za-z0-9]+$ ]] || { echo "invalid OpenRouter key format" >&2; exit 1; }
 
 # 1. Docker without legacy ip_tables/bridge NAT
 mkdir -p /etc/docker /etc/systemd/system/docker.service.d
@@ -15,9 +16,18 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now containerd docker.socket docker
 
-# 2. LLM config (env only, 600)
+# 2. LLM config (env only, mode 600; no key in this repo)
 umask 077
-sed "s|\${STRIX_LLM_API_KEY}|\${STRIX_LLM_API_KEY}|" env.template > "$HOME/.strix-go.env"
+cat > "$HOME/.strix-go.env" <<ENV
+export STRIX_LLM="openrouter/z-ai/glm-5.3-flash"
+export LLM_API_KEY="${STRIX_LLM_API_KEY}"
+export LLM_API_BASE="https://openrouter.ai/api/v1"
+export STRIX_API_TYPE="chat_completions"
+export STRIX_EFFORT_LLMS="openrouter/z-ai/glm-5.3-flash"
+export STRIX_OPENROUTER_STICKY_SESSIONS="0"
+export STRIX_DOCKER_SANDBOX_NETWORK="host"
+export STRIX_PROXY="0"
+ENV
 chmod 600 "$HOME/.strix-go.env"
 # shellcheck disable=SC1091
 . "$HOME/.strix-go.env"
